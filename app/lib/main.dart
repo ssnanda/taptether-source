@@ -9,6 +9,7 @@ import 'lg_connection_timing.dart';
 import 'display_time.dart';
 import 'lg_wake_recovery.dart';
 import 'lg_webos_screen.dart';
+import 'lockdown_probe_screen.dart';
 import 'tv_quick_controls.dart';
 import 'tv_controls_settings_screen.dart';
 import 'lg_thinq_api.dart';
@@ -2940,6 +2941,9 @@ class _RemoteScreenState extends State<RemoteScreen>
           item('SideLoader', Icons.install_mobile_outlined,
               () => push(const SideLoaderScreen()),
               key: const ValueKey('drawer-sideloader')),
+          item('Lockdown Probe', Icons.lan_outlined,
+              () => push(const LockdownProbeScreen()),
+              key: const ValueKey('drawer-lockdown-probe')),
           item('SSH', Icons.terminal, openSshTerminal,
               key: const ValueKey('drawer-ssh-terminal')),
           item('Device Backup', Icons.backup_outlined, openDeviceBackups,

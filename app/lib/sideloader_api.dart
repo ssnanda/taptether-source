@@ -30,16 +30,22 @@ class SideLoaderApi {
 
   static Uri validateServer(String value) {
     final uri = Uri.tryParse(value.trim());
-    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https') ||
-        uri.host.isEmpty || uri.userInfo.isNotEmpty ||
-        uri.hasQuery || uri.hasFragment ||
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
         (uri.path.isNotEmpty && uri.path != '/')) {
       throw const FormatException('Enter a valid SideLoader server address.');
     }
     // On the iPhone, loopback is the phone itself, never the SideLoader host.
     final host = uri.host.toLowerCase();
-    if (host == 'localhost' || host.startsWith('127.') ||
-        host == '::1' || host == '[::1]' || host == '0.0.0.0') {
+    if (host == 'localhost' ||
+        host.startsWith('127.') ||
+        host == '::1' ||
+        host == '[::1]' ||
+        host == '0.0.0.0') {
       throw const FormatException(
           "Use the SideLoader computer's LAN or VPN IP address, not localhost.");
     }
@@ -51,8 +57,12 @@ class SideLoaderApi {
     final url = await _storage.read(key: _serverKey);
     final username = await _storage.read(key: _userKey);
     final password = await _storage.read(key: _passwordKey);
-    if (url == null || username == null || password == null ||
-        url.isEmpty || username.isEmpty || password.isEmpty) {
+    if (url == null ||
+        username == null ||
+        password == null ||
+        url.isEmpty ||
+        username.isEmpty ||
+        password.isEmpty) {
       return null;
     }
     return SideLoaderCredentials(url, username, password);
@@ -118,8 +128,8 @@ class SideLoaderApi {
   /// Tell SideLoader this phone is on its network: renew what is due and
   /// check saved sources for newer versions now. Returns watcher status.
   Future<SideLoaderAutoStatus> autoRun(String device) async =>
-      SideLoaderAutoStatus.fromJson(await _request('POST', '/api/auto/run',
-          body: {'device': device}));
+      SideLoaderAutoStatus.fromJson(
+          await _request('POST', '/api/auto/run', body: {'device': device}));
 
   Future<SideLoaderAutoStatus> autoStatus() async =>
       SideLoaderAutoStatus.fromJson(await _request('GET', '/api/auto'));
@@ -134,10 +144,11 @@ class SideLoaderApi {
       SideLoaderState.fromJson(await _request('GET', '/api/state'));
 
   Future<List<SideLoaderPhoneApp>> inventory(String udid) async {
-    final path = Uri(path: '/api/device/apps',
-        queryParameters: {'device': udid}).toString();
-    final data = await _request('GET', path,
-        timeout: const Duration(seconds: 120));
+    final path =
+        Uri(path: '/api/device/apps', queryParameters: {'device': udid})
+            .toString();
+    final data =
+        await _request('GET', path, timeout: const Duration(seconds: 120));
     return (data['apps'] as List? ?? const [])
         .whereType<Map>()
         .map((item) => SideLoaderPhoneApp.fromJson(_asMap(item)))
@@ -157,8 +168,11 @@ class SideLoaderApi {
         final bundle = _text(item['bundleIdentifier']);
         if (bundle.isEmpty) continue;
         result.add(SideLoaderSourceApp(
-          _text(source['id']), _text(source['name']), bundle,
-          _text(item['version']), _text(item['buildVersion'])));
+            _text(source['id']),
+            _text(source['name']),
+            bundle,
+            _text(item['version']),
+            _text(item['buildVersion'])));
       }
     }
     return result;
@@ -168,13 +182,15 @@ class SideLoaderApi {
       SideLoaderSourceApp source, String device) async {
     // Download only: user separately confirms the signing attempt. The server
     // checks the phone inventory and rejects a different IPA bundle identifier.
-    final result = await _request('POST', '/api/sources/install', body: {
-      'source': source.sourceId,
-      'bundleIdentifier': source.bundleId,
-      'device': device,
-      'reinstall_latest': true,
-      'install_now': false,
-    }, timeout: const Duration(minutes: 5));
+    final result = await _request('POST', '/api/sources/install',
+        body: {
+          'source': source.sourceId,
+          'bundleIdentifier': source.bundleId,
+          'device': device,
+          'reinstall_latest': true,
+          'install_now': false,
+        },
+        timeout: const Duration(minutes: 5));
     final app = _text(result['app_id']);
     if (app.isEmpty) {
       throw const SideLoaderException('SideLoader did not import the IPA.');
@@ -184,10 +200,14 @@ class SideLoaderApi {
 
   Future<String> reSign(String device, String app) async {
     final result = await _request('POST', '/api/refresh', body: {
-      'device': device, 'app': app, 'force': true,
+      'device': device,
+      'app': app,
+      'force': true,
     });
     final id = _text(result['job']);
-    if (id.isEmpty) throw const SideLoaderException('No signing job was created.');
+    if (id.isEmpty) {
+      throw const SideLoaderException('No signing job was created.');
+    }
     return id;
   }
 
@@ -210,15 +230,16 @@ class SideLoaderApi {
 
   Future<Map<String, dynamic>> _request(String method, String path,
       {Map<String, Object?>? body,
-       Duration timeout = const Duration(seconds: 25)}) async {
+      Duration timeout = const Duration(seconds: 25)}) async {
     final server = _server;
     if (server == null) {
       throw const SideLoaderException('Connect to SideLoader first.');
     }
     try {
-      final request = await _client.openUrl(method, server.resolve(path))
-          .timeout(timeout);
-      request.followRedirects = false; // Never forward an authenticated request off-server.
+      final request =
+          await _client.openUrl(method, server.resolve(path)).timeout(timeout);
+      request.followRedirects =
+          false; // Never forward an authenticated request off-server.
       request.headers.set('X-Requested-With', 'sideloop');
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       if (_cookie.isNotEmpty) {
@@ -235,8 +256,9 @@ class SideLoaderApi {
       }
       final response = await request.close().timeout(timeout);
       if (response.cookies.isNotEmpty) {
-        _cookie = response.cookies.map(
-            (value) => "${value.name}=${value.value}").join('; ');
+        _cookie = response.cookies
+            .map((value) => "${value.name}=${value.value}")
+            .join('; ');
       }
       final text = await utf8.decoder.bind(response).join().timeout(timeout);
       Map<String, dynamic> data;
@@ -249,7 +271,8 @@ class SideLoaderApi {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final message = _text(data['error']);
         throw SideLoaderException(message.isNotEmpty
-            ? message : "SideLoader HTTP ${response.statusCode}");
+            ? message
+            : "SideLoader HTTP ${response.statusCode}");
       }
       return data;
     } on SideLoaderException {
@@ -260,7 +283,8 @@ class SideLoaderApi {
       throw const SideLoaderException(
           'SideLoader unreachable. Check Wi-Fi or the private VPN.');
     } on HandshakeException {
-      throw const SideLoaderException('Server TLS certificate could not be verified.');
+      throw const SideLoaderException(
+          'Server TLS certificate could not be verified.');
     }
   }
 
@@ -284,13 +308,14 @@ class SideLoaderException implements Exception {
 Map<String, dynamic> _asMap(Map source) =>
     source.map((key, value) => MapEntry(key.toString(), value));
 String _text(Object? value) => value?.toString() ?? '';
-int? _number(Object? value) => value is num ? value.toInt() :
-    int.tryParse(_text(value));
+int? _number(Object? value) =>
+    value is num ? value.toInt() : int.tryParse(_text(value));
 Map<String, dynamic> _child(Object? value) =>
     value is Map ? _asMap(value) : <String, dynamic>{};
 
 class SideLoaderState {
-  SideLoaderState(this.now, this.devices, this.apps, this.blocked, this.blockedReason);
+  SideLoaderState(
+      this.now, this.devices, this.apps, this.blocked, this.blockedReason);
   final int now;
   final List<SideLoaderDevice> devices;
   final List<SideLoaderApp> apps;
@@ -300,18 +325,27 @@ class SideLoaderState {
     final guard = _child(json['signing_guard']);
     return SideLoaderState(
       _number(json['now']) ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      (json['registered'] as List? ?? const []).whereType<Map>()
-          .map((item) => SideLoaderDevice.fromJson(_asMap(item))).toList(),
-      (json['apps'] as List? ?? const []).whereType<Map>()
-          .map((item) => SideLoaderApp.fromJson(_asMap(item))).toList(),
-      guard['blocked'] == true, _text(guard['message']),
+      (json['registered'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => SideLoaderDevice.fromJson(_asMap(item)))
+          .toList(),
+      (json['apps'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => SideLoaderApp.fromJson(_asMap(item)))
+          .toList(),
+      guard['blocked'] == true,
+      _text(guard['message']),
     );
   }
 }
 
-/// The saved iPhone if still registered; otherwise the first iPhone the
-/// server can reach (normally the phone running TapTether), else the first.
-String sideLoaderPreferredDevice(List<SideLoaderDevice> devices, String? saved) {
+/// Prefer the iPhone named "S". Otherwise retain a valid saved selection,
+/// then fall back to the first reachable device and finally the first device.
+String sideLoaderPreferredDevice(
+    List<SideLoaderDevice> devices, String? saved) {
+  for (final device in devices) {
+    if (device.name.trim() == 'S') return device.udid;
+  }
   if (saved != null && devices.any((d) => d.udid == saved)) return saved;
   for (final device in devices) {
     if (device.reachable) return device.udid;
@@ -324,14 +358,17 @@ class SideLoaderDevice {
   final String udid;
   final String name;
   final bool reachable;
+
   /// Server-written explanation when SideLoader cannot reach this iPhone.
   final SideLoaderProblem? problem;
   factory SideLoaderDevice.fromJson(Map<String, dynamic> json) {
     final live = _child(json['live']);
     final udid = _text(json['udid']);
     final problem = json['problem'];
-    return SideLoaderDevice(udid, _text(json['name']).isEmpty
-        ? udid : _text(json['name']), live['reachable'] == true,
+    return SideLoaderDevice(
+        udid,
+        _text(json['name']).isEmpty ? udid : _text(json['name']),
+        live['reachable'] == true,
         problem is Map ? SideLoaderProblem.fromJson(_asMap(problem)) : null);
   }
 }
@@ -355,11 +392,15 @@ class SideLoaderApp {
   final String version;
   final List<SideLoaderTarget> targets;
   factory SideLoaderApp.fromJson(Map<String, dynamic> json) => SideLoaderApp(
-    _text(json['id']), _text(json['bundle_id']),
-    _text(json['name']), _text(json['version']),
-    (json['targets'] as List? ?? const []).whereType<Map>()
-        .map((item) => SideLoaderTarget.fromJson(_asMap(item))).toList(),
-  );
+        _text(json['id']),
+        _text(json['bundle_id']),
+        _text(json['name']),
+        _text(json['version']),
+        (json['targets'] as List? ?? const [])
+            .whereType<Map>()
+            .map((item) => SideLoaderTarget.fromJson(_asMap(item)))
+            .toList(),
+      );
   SideLoaderTarget? targetFor(String udid) {
     for (final target in targets) {
       if (target.udid.toLowerCase() == udid.toLowerCase()) return target;
@@ -374,9 +415,10 @@ class SideLoaderTarget {
   final int? expiry;
   final String installation;
   factory SideLoaderTarget.fromJson(Map<String, dynamic> json) {
-    return SideLoaderTarget(_text(json['udid']),
-      _number(_child(json['signature'])['expiry']),
-      _text(_child(json['installation'])['state']));
+    return SideLoaderTarget(
+        _text(json['udid']),
+        _number(_child(json['signature'])['expiry']),
+        _text(_child(json['installation'])['state']));
   }
   String remaining(int now) {
     final seconds = expiry == null ? null : expiry! - now;
@@ -406,8 +448,8 @@ class SideLoaderPhoneApp {
 }
 
 class SideLoaderSourceApp {
-  const SideLoaderSourceApp(this.sourceId, this.sourceName,
-      this.bundleId, this.version, this.build);
+  const SideLoaderSourceApp(
+      this.sourceId, this.sourceName, this.bundleId, this.version, this.build);
   final String sourceId;
   final String sourceName;
   final String bundleId;
@@ -416,9 +458,18 @@ class SideLoaderSourceApp {
 }
 
 class SideLoaderJob {
-  SideLoaderJob(this.id, this.title, this.running, this.rc, this.stage,
-      this.fraction, this.needsInput, this.acceptsInput,
-      this.delivery, this.secondsLeft, this.last);
+  SideLoaderJob(
+      this.id,
+      this.title,
+      this.running,
+      this.rc,
+      this.stage,
+      this.fraction,
+      this.needsInput,
+      this.acceptsInput,
+      this.delivery,
+      this.secondsLeft,
+      this.last);
   final String id;
   final String title;
   final bool running;
@@ -431,13 +482,18 @@ class SideLoaderJob {
   final int? secondsLeft;
   final String last;
   factory SideLoaderJob.fromJson(Map<String, dynamic> json) => SideLoaderJob(
-    _text(json['id']), _text(json['title']), json['running'] == true,
-    _number(json['rc']), _text(json['stage']),
-    json['fraction'] is num ? (json['fraction'] as num).toDouble() : null,
-    json['needs_input'] == true, json['accepts_input'] == true,
-    _text(json['verification_delivery']),
-    _number(json['verification_seconds_remaining']), _text(json['last']),
-  );
+        _text(json['id']),
+        _text(json['title']),
+        json['running'] == true,
+        _number(json['rc']),
+        _text(json['stage']),
+        json['fraction'] is num ? (json['fraction'] as num).toDouble() : null,
+        json['needs_input'] == true,
+        json['accepts_input'] == true,
+        _text(json['verification_delivery']),
+        _number(json['verification_seconds_remaining']),
+        _text(json['last']),
+      );
 }
 
 /// Server-side automatic renewal/update status (GET/POST /api/auto).
@@ -453,8 +509,10 @@ class SideLoaderAutoStatus {
 
   factory SideLoaderAutoStatus.fromJson(Map<String, dynamic> json) =>
       SideLoaderAutoStatus(
-        _text(json['paused']), json['running'] == true,
-        _number(json['last_run']), _number(json['last_rc']),
+        _text(json['paused']),
+        json['running'] == true,
+        _number(json['last_run']),
+        _number(json['last_rc']),
         _text(json['last_message']),
         (json['last_updates'] as List? ?? const []).map(_text).toList(),
       );
