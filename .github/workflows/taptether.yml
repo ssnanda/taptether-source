@@ -59,6 +59,7 @@ on:
       - 'agent/**'
       - 'desktop/**'
       - 'bin/**'
+      - 'tools/**'
       - 'docs/architecture/core-compatibility-and-release-notes.md'
       - '.github/workflows/taptether.yml'
   push:
@@ -70,7 +71,7 @@ on:
       - 'versions/macos-agent.txt'
       - 'app/lib/xbox_*.dart'
       - 'app/test/xbox_*.dart'
-      - 'bin/4-check-release-pipeline.py'
+      - 'tools/4-check-release-pipeline.py'
       - 'app/lib/govee_*.dart'
       - 'app/test/govee_*.dart'
       - 'app/lib/luma_*.dart'
@@ -88,7 +89,7 @@ on:
       - 'app/test/device_dashboard_header_test.dart'
       - 'app/test/device_visibility_test.dart'
       - 'app/test/widget_test.dart'
-      - 'bin/4-test-saved-devices-dashboard.py'
+      - 'tools/4-test-saved-devices-dashboard.py'
       - 'app/lib/main.dart'
       - 'app/lib/lg_compact_remote.dart'
       - 'app/lib/phone_sound_meter.dart'
@@ -104,7 +105,7 @@ on:
       - 'bin/ios/TapTetherControlsShared.swift'
       - 'bin/ios/TapTetherLgRemoteNative.swift'
       - 'bin/ios/TapTetherControlWidgets.swift'
-      - 'bin/4-test-ios-controls.py'
+      - 'tools/4-test-ios-controls.py'
       - 'bin/ios/TapTetherControlsRunner.swift'
       - 'app/lib/tv_quick_controls.dart'
       - 'app/lib/lg_thinq_device_screen.dart'
@@ -168,7 +169,7 @@ jobs:
             echo 'Invalid VERSION.' >&2; exit 1;
           }
           # Refuse a future full release that would downgrade any platform-only agent.
-          python3 bin/4-guard-release-sync.py
+          python3 tools/4-guard-release-sync.py
           if gh release view current -R "ssnanda/taptether.com" \
                 --json name --jq '.name' 2>/dev/null | grep -Fq "TapTether $version"; then
             echo "TapTether $version is already on current. Increment VERSION before another release." >&2
@@ -188,23 +189,23 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         run: |
           git fetch --no-tags --depth=1 origin "${GITHUB_BASE_REF:-main}"
-          python3 bin/4-guard-macos-cores.py FETCH_HEAD
+          python3 tools/4-guard-macos-cores.py FETCH_HEAD
       - name: Check shell and Python syntax
         run: |
           for script in bin/*.sh; do bash -n "$script"; done
-          python3 bin/4-sync-app-version.py --check
-          python3 -m py_compile desktop/ubuntu/taptether_tray.py desktop/ubuntu/taptether_screen.py bin/6-tt-generate-altstore.py bin/9-tt-brand-icons.py bin/4-test-deb-packaging.py
-          python3 bin/4-check-release-pipeline.py
-          python3 bin/4-test-deb-packaging.py
-          python3 bin/4-test-agent-release-feeds.py
-          python3 bin/4-test-ubuntu-screen-lifecycle.py
-          python3 bin/4-test-ubuntu-screen-policy.py
-          python3 bin/4-test-saved-devices-dashboard.py
-          python3 bin/4-test-ios-controls.py
-          python3 bin/4-test-ubuntu-uninstall.py
-          python3 bin/4-test-macos-uninstall.py
-          python3 bin/4-test-macos-input-core.py
-          python3 bin/4-test-macos-agent-recovery.py
+          python3 tools/4-sync-app-version.py --check
+          python3 -m py_compile desktop/ubuntu/taptether_tray.py desktop/ubuntu/taptether_screen.py tools/6-tt-generate-altstore.py tools/9-tt-brand-icons.py tools/4-test-deb-packaging.py
+          python3 tools/4-check-release-pipeline.py
+          python3 tools/4-test-deb-packaging.py
+          python3 tools/4-test-agent-release-feeds.py
+          python3 tools/4-test-ubuntu-screen-lifecycle.py
+          python3 tools/4-test-ubuntu-screen-policy.py
+          python3 tools/4-test-saved-devices-dashboard.py
+          python3 tools/4-test-ios-controls.py
+          python3 tools/4-test-ubuntu-uninstall.py
+          python3 tools/4-test-macos-uninstall.py
+          python3 tools/4-test-macos-input-core.py
+          python3 tools/4-test-macos-agent-recovery.py
       - name: Go agent tests and vet
         if: ${{ inputs.task != 'mobile-release' && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[publish mobile]')) }}
         run: |
@@ -223,8 +224,8 @@ jobs:
       - name: Prepare bundled branding used by widget tests
         run: |
           python3 -m pip install --disable-pip-version-check Pillow
-          python3 bin/9-tt-brand-icons.py --verify
-          python3 bin/9-tt-brand-icons.py
+          python3 tools/9-tt-brand-icons.py --verify
+          python3 tools/9-tt-brand-icons.py
           test -s app/assets/branding/taptether.png
       - name: Flutter static analysis
         run: |
@@ -271,7 +272,7 @@ jobs:
       - name: Build Ubuntu packages
         run: bash bin/2b-tt-ubuntu.sh
       - name: Verify complete Ubuntu installer payloads
-        run: python3 bin/4-validate-desktop-installers.py --platform ubuntu
+        run: python3 tools/4-validate-desktop-installers.py --platform ubuntu
       - name: Verify Ubuntu packages with native dpkg
         run: |
           set -euo pipefail
@@ -402,8 +403,8 @@ jobs:
 
       - name: Render TapTether icons for every platform
         run: |
-          python3 bin/9-tt-brand-icons.py --verify
-          python3 bin/9-tt-brand-icons.py
+          python3 tools/9-tt-brand-icons.py --verify
+          python3 tools/9-tt-brand-icons.py
           test -s dist/branding/TapTether.icns
           test -s app/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png
           test -s app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
@@ -415,7 +416,7 @@ jobs:
       - name: Validate Bash installer scripts
         run: |
           for script in bin/*.sh; do bash -n "$script"; done
-          python3 -m py_compile bin/6-tt-generate-altstore.py bin/9-tt-brand-icons.py desktop/ubuntu/taptether_tray.py
+          python3 -m py_compile tools/6-tt-generate-altstore.py tools/9-tt-brand-icons.py desktop/ubuntu/taptether_tray.py
 
       - name: Validate desktop UI package sources
         run: |
@@ -429,7 +430,7 @@ jobs:
         run: bash bin/2b-tt-macos.sh
 
       - name: Verify native macOS app and compatible agent packages
-        run: python3 bin/4-validate-desktop-installers.py --platform macos
+        run: python3 tools/4-validate-desktop-installers.py --platform macos
 
       - name: Retrieve verified Ubuntu packages from this run
         uses: actions/download-artifact@v4
@@ -444,13 +445,13 @@ jobs:
           path: dist/windows
 
       - name: Verify all native agent packages before app builds
-        run: python3 bin/4-validate-desktop-installers.py --platform all
+        run: python3 tools/4-validate-desktop-installers.py --platform all
 
       - name: Build unsigned IPA with verified agents
         run: bash bin/2a-tt-ipa.sh --no-publish
 
       - name: Verify packaged desktop setup, splash and tray assets
-        run: python3 bin/4-validate-desktop-installers.py --platform all
+        run: python3 tools/4-validate-desktop-installers.py --platform all
 
       - name: Build Android APK
         run: bash bin/2a-tt-apk.sh --no-publish
@@ -549,8 +550,8 @@ jobs:
           flutter pub get
       - name: Render and verify branding
         run: |
-          python3 bin/9-tt-brand-icons.py --verify
-          python3 bin/9-tt-brand-icons.py
+          python3 tools/9-tt-brand-icons.py --verify
+          python3 tools/9-tt-brand-icons.py
           test -s app/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png
       - name: Preflight existing public app version
         env:
@@ -624,13 +625,13 @@ jobs:
         run: |
           set -euo pipefail
           for script in bin/*.sh; do bash -n "$script"; done
-          python3 -m py_compile bin/7b-tt-ubuntu-release-info.py desktop/ubuntu/taptether_tray.py
-          python3 bin/4-test-agent-release-feeds.py
-          python3 bin/4-test-ubuntu-screen-lifecycle.py
-          python3 bin/4-test-ubuntu-screen-policy.py
-          python3 bin/4-test-saved-devices-dashboard.py
-          python3 bin/4-test-deb-packaging.py
-          python3 bin/4-check-release-pipeline.py
+          python3 -m py_compile tools/7b-tt-ubuntu-release-info.py desktop/ubuntu/taptether_tray.py
+          python3 tools/4-test-agent-release-feeds.py
+          python3 tools/4-test-ubuntu-screen-lifecycle.py
+          python3 tools/4-test-ubuntu-screen-policy.py
+          python3 tools/4-test-saved-devices-dashboard.py
+          python3 tools/4-test-deb-packaging.py
+          python3 tools/4-check-release-pipeline.py
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
@@ -666,7 +667,7 @@ jobs:
       - name: Build and verify Ubuntu installers
         run: |
           bash bin/2b-tt-ubuntu.sh
-          python3 bin/4-validate-desktop-installers.py --platform ubuntu
+          python3 tools/4-validate-desktop-installers.py --platform ubuntu
           for deb in dist/ubuntu/*.deb; do dpkg-deb --info "$deb"; done
       - name: Publish only Ubuntu agents
         env:
@@ -750,12 +751,12 @@ jobs:
       - name: Validate native macOS tray and render branding
         run: |
           xcrun swiftc -typecheck desktop/macos/TapTetherTray.swift
-          python3 bin/9-tt-brand-icons.py --verify
-          python3 bin/9-tt-brand-icons.py
+          python3 tools/9-tt-brand-icons.py --verify
+          python3 tools/9-tt-brand-icons.py
       - name: Build and validate macOS agents
         run: |
           bash bin/2b-tt-macos.sh
-          python3 bin/4-validate-desktop-installers.py --platform macos
+          python3 tools/4-validate-desktop-installers.py --platform macos
       - name: Make macOS Agent installer available for QR testing
         uses: actions/upload-artifact@v4
         with:
@@ -809,13 +810,13 @@ jobs:
             -n TapTether-complete-build-40962701309 -D dist
           test -s dist/ios/TapTether-0.8.35+196-unsigned.ipa
           test -s dist/android/TapTether-0.8.35+196.apk
-          python3 bin/4-validate-desktop-installers.py --platform all
+          python3 tools/4-validate-desktop-installers.py --platform all
           echo 'Previously validated release packages retrieved intact.'
 
       - name: Recreate distribution icon
         run: |
           python3 -m pip install --disable-pip-version-check Pillow
-          python3 bin/9-tt-brand-icons.py
+          python3 tools/9-tt-brand-icons.py
           test -s dist/branding/TapTether-icon.png
 
       - name: Publish built 0.8.35+196 to public rolling release

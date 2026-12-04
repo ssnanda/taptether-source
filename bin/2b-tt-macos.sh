@@ -21,7 +21,7 @@ trash_build_temp() {
   destination="$trash/taptether-macos-package.$$.${RANDOM}"
   mv "$path" "$destination"
 }
-python3 "$ROOT/bin/9-tt-brand-icons.py"
+python3 "$ROOT/tools/9-tt-brand-icons.py"
 mkdir -p "$ROOT/dist/macos"
 for arch in amd64 arm64; do
   "$ROOT/bin/2b-tt-agent.sh" darwin "$arch"

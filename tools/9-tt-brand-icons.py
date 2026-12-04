@@ -16,7 +16,20 @@ import sys
 try:
     from PIL import Image
 except ImportError as exc:
-    raise SystemExit("Pillow is required to generate icons: python3 -m pip install Pillow") from exc
+    # Homebrew/system Python refuses pip installs (PEP 668), so locally keep
+    # Pillow in a gitignored repo .venv and re-run this script there. CI
+    # installs Pillow itself and must never take this path.
+    import os
+    venv = Path(__file__).resolve().parents[1] / ".venv"
+    vpy = venv / "bin" / "python3"
+    if os.environ.get("CI") or os.environ.get("TT_ICONS_VENV"):
+        raise SystemExit(f"Pillow is required to generate icons ({sys.executable}).") from exc
+    if subprocess.run([str(vpy), "-c", "import PIL"], capture_output=True).returncode if vpy.exists() else True:
+        print(f"Setting up {venv} with Pillow (one-time)...", file=sys.stderr)
+        if not vpy.exists():
+            subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
+        subprocess.run([str(vpy), "-m", "pip", "install", "-q", "--disable-pip-version-check", "Pillow"], check=True)
+    os.execve(str(vpy), [str(vpy), __file__, *sys.argv[1:]], {**os.environ, "TT_ICONS_VENV": "1"})
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "app"

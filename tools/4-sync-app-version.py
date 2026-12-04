@@ -6,7 +6,7 @@ import sys
 
 CHECK_ONLY = '--check' in sys.argv[1:]
 if len(sys.argv) > 2 or any(arg != '--check' for arg in sys.argv[1:]):
-    raise SystemExit('Usage: python3 bin/4-sync-app-version.py [--check]')
+    raise SystemExit('Usage: python3 tools/4-sync-app-version.py [--check]')
 ROOT = Path(__file__).resolve().parents[1]
 version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 if not re.fullmatch(r"\d+\.\d+\.\d+\+\d+", version):
@@ -22,7 +22,7 @@ if installed != version:
     if CHECK_ONLY:
         raise SystemExit(
             f"Flutter version mismatch: app/pubspec.yaml={installed}; VERSION={version}. "
-            "Run python3 bin/4-sync-app-version.py before building."
+            "Run python3 tools/4-sync-app-version.py before building."
         )
     pubspec = pubspec[:matches[0].start()] + f"version: {version}" + pubspec[matches[0].end():]
     pubspec_path.write_text(pubspec, encoding="utf-8")

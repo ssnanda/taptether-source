@@ -133,10 +133,10 @@ assert "com.taptether.taptether.lg-controls" in shared
 assert "--org com.taptether" in (root / ".github/workflows/taptether.yml").read_text()
 assert "com.taptether.taptether.fridge-watch" in (root / "app/lib/fridge_alerts.dart").read_text()
 assert "com.taptether.taptether.lg-tv-wake" in (root / "app/lib/lg_wake_recovery.dart").read_text()
-assert '"developerName": "ITSpector LLC"' in (root / "bin/6-tt-generate-altstore.py").read_text()
+assert '"developerName": "ITSpector LLC"' in (root / "tools/6-tt-generate-altstore.py").read_text()
 # Same iOS bundle ID as 0.8.81+242: this is an in-place upgrade,
 # not a second app. The brand/publisher is independent of bundle prefix.
-altstore_gen = (root / "bin/6-tt-generate-altstore.py").read_text()
+altstore_gen = (root / "tools/6-tt-generate-altstore.py").read_text()
 installer = (root / "bin/3-install-iphone.sh").read_text()
 assert 'IOS_BUNDLE_ID = "com.taptether.taptether"' in altstore_gen
 assert 'CONTROLS_BUNDLE_ID = "com.taptether.taptether.controls"' in altstore_gen

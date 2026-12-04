@@ -72,16 +72,16 @@ assert "Verify Ubuntu packages with native dpkg" in workflow
 assert 'sudo dpkg --install "dist/ubuntu/taptether-agent_' in workflow
 assert "dpkg-deb --info" in workflow
 
-assert "python3 bin/4-test-deb-packaging.py" in workflow, (
+assert "python3 tools/4-test-deb-packaging.py" in workflow, (
     "Run offline Debian payload regression test before expensive agent builds"
 )
-assert "python3 bin/4-test-macos-uninstall.py" in workflow, (
+assert "python3 tools/4-test-macos-uninstall.py" in workflow, (
     "Run safe macOS uninstall regression test before builds"
 )
-assert "python3 bin/4-test-macos-agent-recovery.py" in workflow, (
+assert "python3 tools/4-test-macos-agent-recovery.py" in workflow, (
     "Verify macOS LaunchAgent self-healing respects manual Stop and protected cores"
 )
-assert "python3 bin/4-test-macos-input-core.py" in workflow
+assert "python3 tools/4-test-macos-input-core.py" in workflow
 assert "run: bash bin/2b-tt-ubuntu.sh" in workflow
 assert "run: bash bin/2b-tt-macos.sh" in workflow
 # Foreground iOS notifications must retain a native notification-center
@@ -210,8 +210,8 @@ assert "gh workflow run taptether.yml -R ssnanda/taptether-source --ref main -f 
 assert iphone_installer.index("banner 'INSTALLATION COMPLETE'") < iphone_installer.index("if (( PUBLISH )); then", iphone_installer.index("banner 'INSTALLATION COMPLETE'"))
 assert "gh release upload" not in iphone_installer  # Never publish personal signing credentials
 
-assert 'python3 bin/4-test-agent-release-feeds.py' in workflow
-assert 'python3 bin/4-guard-release-sync.py' in publisher
+assert 'python3 tools/4-test-agent-release-feeds.py' in workflow
+assert 'python3 tools/4-guard-release-sync.py' in publisher
 assert "  agent-only-validate:" in workflow
 assert "  agent-only-ubuntu:" in workflow
 assert "  agent-only-macos:" in workflow

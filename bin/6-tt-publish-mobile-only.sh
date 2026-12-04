@@ -7,7 +7,9 @@ REPO=ssnanda/taptether.com
 TAG=current
 VERSION="$(tr -d '\r\n' < VERSION)"
 [[ "$(git branch --show-current)" == main ]] || { echo 'Publish from main only.' >&2; exit 1; }
-[[ -n "${GH_TOKEN:-}" ]] || { echo 'Public release token required.' >&2; exit 1; }
+# Locally, reuse the gh login; CI must supply GH_TOKEN explicitly.
+if [[ -z "${GH_TOKEN:-}" && -z "${CI:-}" ]]; then GH_TOKEN="$(gh auth token 2>/dev/null || true)"; export GH_TOKEN; fi
+[[ -n "${GH_TOKEN:-}" ]] || { echo 'Public release token required (set GH_TOKEN or run gh auth login).' >&2; exit 1; }
 command -v gh >/dev/null
 STAGE="$ROOT/dist/release"
 mkdir -p "$STAGE"
@@ -16,7 +18,7 @@ IPA="$ROOT/dist/ios/TapTether-$VERSION-unsigned.ipa"
   echo 'Validated current-version IPA missing.' >&2; exit 1;
 }
 cp "$IPA" "$STAGE/TapTether.ipa"
-python3 bin/6-tt-generate-altstore.py \
+python3 tools/6-tt-generate-altstore.py \
   --ipa "$STAGE/TapTether.ipa" --version-file VERSION \
   --output altstore.json --icon-output "$STAGE/TapTether-icon.png"
 gh api "repos/$REPO/releases/tags/$TAG" > "$STAGE/prior-release.json"

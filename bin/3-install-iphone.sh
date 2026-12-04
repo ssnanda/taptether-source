@@ -136,7 +136,7 @@ if (( SKIP_BUILD )); then
 else
 # Clear the recorded build mode before building to prevent reusing a stale binary.
 rm -f "$BUILD_MODE_RECORD"
-python3 "$ROOT/bin/4-sync-app-version.py"
+python3 "$ROOT/tools/4-sync-app-version.py"
 cd "$ROOT/app"
 # Flutter-generated iOS runner is not stored in this repo; generate when absent.
 if [[ ! -d ios/Runner.xcodeproj ]]; then
@@ -161,7 +161,7 @@ bash "$ROOT/bin/2f-tt-ios-cloud-backup.sh"
 bash "$ROOT/bin/2g-tt-voice-permissions.sh"
 bash "$ROOT/bin/2h-tt-fridge-background.sh"
 bash "$ROOT/bin/2i-tt-ios-controls.sh"
-python3 "$ROOT/bin/9-tt-brand-icons.py"
+python3 "$ROOT/tools/9-tt-brand-icons.py"
 banner BUILDING
 LOG="$ROOT/app/build/iphone-install-build.log"
 mkdir -p "$ROOT/app/build"

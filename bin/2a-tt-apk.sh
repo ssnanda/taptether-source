@@ -10,8 +10,8 @@ while [[ "$#" -gt 0 ]]; do
     *) break ;;
   esac
 done
-python3 "$ROOT/bin/9-tt-brand-icons.py"
-python3 "$ROOT/bin/4-sync-app-version.py"
+python3 "$ROOT/tools/9-tt-brand-icons.py"
+python3 "$ROOT/tools/4-sync-app-version.py"
 cd "$ROOT/app"
 flutter pub get
 bash "$ROOT/bin/2g-tt-voice-permissions.sh"

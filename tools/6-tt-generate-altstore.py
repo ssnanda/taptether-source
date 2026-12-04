@@ -88,7 +88,7 @@ def main():
     icon.parent.mkdir(parents=True, exist_ok=True)
     source_icon = Path(__file__).resolve().parent.parent / 'dist' / 'branding' / 'TapTether-icon.png'
     if not source_icon.is_file():
-        raise SystemExit('Brand icon missing. Run bin/9-tt-brand-icons.py before publication.')
+        raise SystemExit('Brand icon missing. Run tools/9-tt-brand-icons.py before publication.')
     shutil.copyfile(source_icon, icon)
     print(f"Validated IPA {bundle} {version} ({ipa.stat().st_size:,} bytes)")
     print(f"Generated {output} and {icon}")

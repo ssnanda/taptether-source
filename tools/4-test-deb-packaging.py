@@ -22,11 +22,11 @@ def main() -> None:
         (fake / "VERSION").write_text(version + "\n", encoding="utf-8")
         for item in (
             "bin/2b-tt-deb.sh",
-            "bin/4-validate-desktop-installers.py",
+            "tools/4-validate-desktop-installers.py",
             "bin/4-ubuntu-desktop-setup.sh",
             "bin/4-ubuntu-uninstall.sh",
             "bin/7-tt-update-ubuntu.sh",
-            "bin/7b-tt-ubuntu-release-info.py",
+            "tools/7b-tt-ubuntu-release-info.py",
             "bin/9-tt-system-update-ubuntu.sh",
             "desktop/ubuntu/taptether_tray.py",
             "desktop/ubuntu/taptether_screen.py",
@@ -47,7 +47,7 @@ def main() -> None:
             check=True, stdout=subprocess.DEVNULL,
         )
         subprocess.run(
-            [sys.executable, str(fake / "bin/4-validate-desktop-installers.py"),
+            [sys.executable, str(fake / "tools/4-validate-desktop-installers.py"),
              "--platform", "ubuntu"],
             check=True, stdout=subprocess.DEVNULL,
         )

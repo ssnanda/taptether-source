@@ -279,7 +279,7 @@ Neither remote shutdown nor updates have been tested end to end on your machines
 
 ## Unified product icons (0.4.1)
 
-TapTether app and agent icon artwork is stored under assets/branding in compact base64-encoded files. This preserves the generated artwork as repository source without Git LFS. The script bin/9-tt-brand-icons.py decodes it and uses Pillow to generate:
+TapTether app and agent icon artwork is stored under assets/branding in compact base64-encoded files. This preserves the generated artwork as repository source without Git LFS. The script tools/9-tt-brand-icons.py decodes it and uses Pillow to generate:
 - Real iOS AppIcon asset catalog PNGs at every declared scale, for the installed IPA icon;
 - Android standard launcher mipmap icons, for the installed APK;
 - Flutter's assets/branding/taptether.png for the in-app header;

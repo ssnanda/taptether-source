@@ -7,7 +7,7 @@ if [[ "${TAPTETHER_USE_EXISTING_AGENT_RELEASE:-0}" == 1 ]]; then
   # rewriting their version. Verified by bin/6-tt-fetch-existing-agents.sh.
   test -n "${TAPTETHER_AGENT_PACKAGE_VERSION:-}" || exit 1
 elif [[ "${TAPTETHER_USE_PREBUILT_AGENTS:-0}" == 1 ]]; then
-  python3 "$ROOT/bin/4-validate-desktop-installers.py" --platform all
+  python3 "$ROOT/tools/4-validate-desktop-installers.py" --platform all
 else
   "$ROOT/bin/2b-tt-ubuntu.sh"
   if [[ "$(uname -s)" == Darwin ]]; then

@@ -16,8 +16,8 @@ while [[ "$#" -gt 0 ]]; do
     *) break ;;
   esac
 done
-python3 "$ROOT/bin/9-tt-brand-icons.py"
-python3 "$ROOT/bin/4-sync-app-version.py"
+python3 "$ROOT/tools/9-tt-brand-icons.py"
+python3 "$ROOT/tools/4-sync-app-version.py"
 cd "$ROOT/app"
 flutter pub get
 bash "$ROOT/bin/2f-tt-ios-cloud-backup.sh"
@@ -50,7 +50,7 @@ fi
 # Keep only the current version's local IPA packages.
 find "$ROOT/dist/ios" -maxdepth 1 -type f -name 'TapTether-*.ipa' ! -name "$(basename "$OUTPUT")" -delete
 echo "IPA: $OUTPUT"
-python3 "$ROOT/bin/6-tt-generate-altstore.py" \
+python3 "$ROOT/tools/6-tt-generate-altstore.py" \
   --ipa "$OUTPUT" --version-file "$ROOT/VERSION" \
   --output "$ROOT/altstore.json" --icon-output "$ROOT/dist/release/TapTether-icon.png"
 echo "AltStore source: $ROOT/altstore.json"

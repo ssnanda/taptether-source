@@ -13,7 +13,7 @@ gh auth status >/dev/null 2>&1 || { echo 'Sign in with gh auth login (or set GH_
 [[ "$(git branch --show-current)" == main ]] || { echo 'Publish only from main.' >&2; exit 1; }
 [[ "$(git remote get-url origin)" == *ssnanda/taptether-source* ]] || { echo 'Refusing unknown Git origin.' >&2; exit 1; }
 # Full releases must be newer than all independently released desktop agents.
-python3 bin/4-guard-release-sync.py
+python3 tools/4-guard-release-sync.py
 mkdir -p "$STAGE"
 # The stable release folder never retains earlier versions.
 find "$STAGE" -maxdepth 1 -type f -name 'TapTether*' -delete
@@ -45,7 +45,7 @@ for ARCH in amd64 arm64; do
   if [[ -s "$WIN" ]]; then cp "$WIN" "$STAGE/TapTetherAgent-Windows-$ARCH.zip"; fi
 done
 if [[ "$HAS_IPA" -eq 1 ]]; then
-  python3 "$ROOT/bin/6-tt-generate-altstore.py" \
+  python3 "$ROOT/tools/6-tt-generate-altstore.py" \
     --ipa "$STAGE/TapTether.ipa" --version-file "$ROOT/VERSION" \
     --output "$ROOT/altstore.json" --icon-output "$STAGE/TapTether-icon.png"
 else

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 def load(name, filename):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "bin" / filename)
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / filename)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -69,7 +69,7 @@ assert 'gh release create "$rolling"' in publisher
 assert 'tag="agent-$platform-v$version"' not in publisher
 assert '--target main' in publisher
 assert 'TapTether.ipa' not in publisher and 'TapTether.apk' not in publisher
-assert 'bin/4-guard-release-sync.py' in workflow
+assert 'tools/4-guard-release-sync.py' in workflow
 assert 'bin/6-tt-publish-agent-only.sh ubuntu' in workflow
 assert 'bin/6-tt-publish-agent-only.sh macos' in workflow
 assert 'bin/6-tt-publish-agent-only.sh windows' in workflow
