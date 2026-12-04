@@ -2707,6 +2707,7 @@ class _RemoteScreenState extends State<RemoteScreen>
     final background = await FridgeAlerts.instance.backgroundDiagnostics();
     final refreshStatus =
         await FridgeAlerts.instance.backgroundRefreshPermission();
+    final held = await FridgeAlerts.instance.heldSetpoints(device.id);
     if (!mounted) return;
     final selection = await showModalBottomSheet<String>(
       context: context,
@@ -2731,6 +2732,21 @@ class _RemoteScreenState extends State<RemoteScreen>
             subtitle: Text('Task: ${background["schedule"]}\n'
                 'Last iOS wake: ${background["lastWake"]!.isEmpty ? "Never" : background["lastWake"]}\n'
                 'Result: ${background["outcome"]}'),
+          ),
+          ListTile(
+            key: ValueKey('lg-thinq-hold-${device.id}'),
+            leading: Icon(held.isEmpty
+                ? Icons.lock_open_outlined : Icons.lock_outline),
+            title: const Text('Hold setpoints'),
+            subtitle: Text(held.isEmpty
+                ? 'Off'
+                : 'On · ${[
+                    for (final r in held.values)
+                      '${r.zone == "FREEZER" ? "Freezer" : "Fridge"} ${r.text}',
+                  ].join(" · ")} · restored at each check'),
+            trailing: Switch(value: held.isNotEmpty, onChanged: (_) =>
+                Navigator.pop(sheet, 'hold')),
+            onTap: () => Navigator.pop(sheet, 'hold'),
           ),
           ListTile(
             leading: const Icon(Icons.timer_outlined),
@@ -2764,6 +2780,29 @@ class _RemoteScreenState extends State<RemoteScreen>
     }
     if (selection == 'interval') {
       await _chooseFridgeInterval(device, interval);
+      return;
+    }
+    if (selection == 'hold') {
+      try {
+        await FridgeAlerts.instance.setHold(device.id, held.isEmpty);
+        final now = await FridgeAlerts.instance.heldSetpoints(device.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(now.isEmpty
+              ? 'Setpoint hold off.'
+              : 'Holding ${[
+                  for (final r in now.values)
+                    '${r.zone == "FREEZER" ? "Freezer" : "Fridge"} ${r.text}',
+                ].join(", ")}. Changes made outside TapTether are '
+                'reverted when the check finds them.'),
+        ));
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Could not change setpoint hold: $error'),
+          ));
+        }
+      }
       return;
     }
     try {

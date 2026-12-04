@@ -82,3 +82,40 @@ List<FridgeTemperatureChange> compareFridgeReadings(
   }
   return changes;
 }
+
+/// Held setpoints that LG now reports differently, as held → current.
+/// Only the same zone and unit are compared; a unit switch is never "drift".
+List<FridgeTemperatureChange> fridgeHoldDrift(
+    Map<String, FridgeTemperatureReading> held,
+    List<FridgeTemperatureReading> current) {
+  final drift = <FridgeTemperatureChange>[];
+  for (final reading in current) {
+    if (reading.kind != 'target') continue;
+    final want = held[reading.identity];
+    if (want != null && want.unit == reading.unit &&
+        want.value != reading.value) {
+      drift.add(FridgeTemperatureChange(want, reading));
+    }
+  }
+  return drift;
+}
+
+/// The writable LG setpoint control for a held reading, only when the
+/// device profile permits that exact value. Never guesses a command.
+ThinQFeature? fridgeSetpointFeature(
+    List<ThinQFeature> features, FridgeTemperatureReading held) {
+  final property = 'targetTemperature${held.unit}';
+  ThinQFeature? fallback;
+  for (final feature in features) {
+    final zone = (feature.location ?? '').toUpperCase();
+    final canonical = zone == 'REFRIGERATOR' ? 'FRIDGE' : zone;
+    if (feature.property != property || canonical != held.zone ||
+        !feature.permits(held.value)) {
+      continue;
+    }
+    // Same resource the in-app quick controls use.
+    if (feature.resource == 'temperatureInUnits') return feature;
+    fallback ??= feature;
+  }
+  return fallback;
+}

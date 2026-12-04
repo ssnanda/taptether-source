@@ -9,6 +9,7 @@ import 'package:workmanager/workmanager.dart';
 
 import 'fridge_temperature.dart';
 import 'lg_thinq_api.dart';
+import 'lg_thinq_features.dart';
 import 'lg_wake_recovery.dart';
 import 'sideloader_background.dart';
 
@@ -17,6 +18,7 @@ const _alertKey = 'taptether.fridge.alerts.enabled.v1';
 const _baselinePrefix = 'taptether.fridge.alerts.baseline.v1.';
 const _lastCheckedPrefix = 'taptether.fridge.alerts.checked.v1.';
 const _intervalPrefix = 'taptether.fridge.alerts.interval.v1.';
+const _holdPrefix = 'taptether.fridge.hold.v1.';
 const _backgroundRunKey = 'taptether.fridge.background.run.v1';
 const _backgroundResultKey = 'taptether.fridge.background.result.v1';
 const _backgroundRequestKey = 'taptether.fridge.background.request.v1';
@@ -246,7 +248,7 @@ class FridgeAlerts {
     }
   }
 
-  Future<Object?> _fetchState(String id) async {
+  Future<LgThinQClient> _client() async {
     final store = LgThinQStorage();
     final token = await store.token();
     if (token == null || token.isEmpty) {
@@ -256,7 +258,93 @@ class FridgeAlerts {
       personalToken: token,
       country: await store.country(),
       clientId: await store.clientId(),
-    ).state(id);
+    );
+  }
+
+  Future<Object?> _fetchState(String id) async => (await _client()).state(id);
+
+  Map<String, FridgeTemperatureReading> _decodeReadings(String? raw) {
+    final readings = <String, FridgeTemperatureReading>{};
+    if (raw == null) return readings;
+    try {
+      final entries = jsonDecode(raw);
+      if (entries is Map) {
+        for (final entry in entries.entries) {
+          final v = entry.value;
+          if (entry.key is! String || v is! Map) continue;
+          final number = v['value'];
+          final unit = v['unit'];
+          if (number is! num || (unit != 'F' && unit != 'C')) continue;
+          final parts = (entry.key as String).split(':');
+          if (parts.length != 2) continue;
+          readings[entry.key as String] = FridgeTemperatureReading(
+            zone: parts[0], kind: parts[1], value: number, unit: unit,
+          );
+        }
+      }
+    } catch (_) {
+      // Corrupted stored readings are reset, not reported as changes.
+    }
+    return readings;
+  }
+
+  /// Setpoints TapTether keeps restoring. Empty means hold is off.
+  Future<Map<String, FridgeTemperatureReading>> heldSetpoints(
+          String id) async =>
+      _decodeReadings(await _store.read(key: '$_holdPrefix$id'));
+
+  /// Hold = LG's current setpoints. A later change made outside TapTether
+  /// is sent back to the held value by the same check that alerts on it.
+  Future<void> setHold(String id, bool hold) async {
+    final key = '$_holdPrefix$id';
+    if (!hold) {
+      await _store.delete(key: key);
+      return;
+    }
+    if (!(await isEnabled(id))) {
+      throw StateError('Enable refrigerator alerts first.');
+    }
+    final targets = fridgeReadings(await _fetchState(id))
+        .where((r) => r.kind == 'target').toList();
+    if (targets.isEmpty) {
+      throw StateError('LG did not report refrigerator setpoints.');
+    }
+    await _store.write(key: key, value: _baselineJson(targets));
+  }
+
+  /// A setpoint chosen in TapTether becomes the new held value, so the
+  /// hold never fights the owner's own change. No-op when hold is off.
+  Future<void> updateHeldSetpoint(
+      String id, String zone, String unit, num value) async {
+    final held = await heldSetpoints(id);
+    if (held.isEmpty) return;
+    final upper = zone.toUpperCase();
+    final canonical = upper == 'REFRIGERATOR' ? 'FRIDGE' : upper;
+    if (canonical != 'FRIDGE' && canonical != 'FREEZER') return;
+    held['$canonical:target'] = FridgeTemperatureReading(
+        zone: canonical, kind: 'target', value: value, unit: unit);
+    await _store.write(key: '$_holdPrefix$id',
+        value: _baselineJson(held.values.toList()));
+  }
+
+  /// Sends each held value back to LG. Returns identities LG accepted.
+  Future<Set<String>> _restoreSetpoints(String id, Object? state,
+      Iterable<FridgeTemperatureReading> targets) async {
+    final client = await _client();
+    // Revalidate against LG's profile before every physical write.
+    final features = thinQFeatures(await client.profile(id), state);
+    final accepted = <String>{};
+    for (final target in targets) {
+      final feature = fridgeSetpointFeature(features, target);
+      if (feature == null) continue;
+      try {
+        await client.control(id, feature.command(target.value));
+        accepted.add(target.identity);
+      } catch (_) {
+        // Reported in the alert; retried on the next check.
+      }
+    }
+    return accepted;
   }
 
   String _baselineJson(List<FridgeTemperatureReading> readings) =>
@@ -364,6 +452,7 @@ class FridgeAlerts {
       await _store.delete(key: baselineKey);
       await _store.delete(key: checkedKey);
       await _store.delete(key: '$_intervalPrefix$id');
+      await _store.delete(key: '$_holdPrefix$id');
     }
   }
 
@@ -438,42 +527,58 @@ class FridgeAlerts {
     if (values.isEmpty) return;
     final key = '$_baselinePrefix${device.id}';
     final raw = await _store.read(key: key);
-    final previous = <String, FridgeTemperatureReading>{};
-    if (raw != null) {
+    final previous = _decodeReadings(raw);
+    final changes = compareFridgeReadings(previous, values);
+    // Restore held setpoints in the same check that detects the change.
+    final held = await heldSetpoints(device.id);
+    final drift = fridgeHoldDrift(held, values);
+    var restored = <String>{};
+    if (drift.isNotEmpty) {
       try {
-        final entries = jsonDecode(raw);
-        if (entries is Map) {
-          for (final entry in entries.entries) {
-            final v = entry.value;
-            if (entry.key is! String || v is! Map) continue;
-            final number = v['value'];
-            final unit = v['unit'];
-            if (number is! num || (unit != 'F' && unit != 'C')) continue;
-            final parts = (entry.key as String).split(':');
-            if (parts.length != 2) continue;
-            previous[entry.key as String] = FridgeTemperatureReading(
-              zone: parts[0], kind: parts[1], value: number, unit: unit,
-            );
-          }
-        }
+        restored = await _restoreSetpoints(
+            device.id, state, drift.map((d) => d.before));
       } catch (_) {
-        // A corrupted baseline should be reset, not reported as a change.
+        // LG unreachable: alert says so; the next check retries.
       }
     }
-    final changes = compareFridgeReadings(previous, values);
+    // Baseline the held value LG accepted, so the restore itself is not
+    // reported as a second change on the next check.
+    final stored = [
+      for (final v in values)
+        restored.contains(v.identity) ? held[v.identity]! : v,
+    ];
     // Write before notifying: an interruption must not replay old changes.
-    await _store.write(key: key, value: _baselineJson(values));
+    await _store.write(key: key, value: _baselineJson(stored));
     await _store.write(
       key: '$_lastCheckedPrefix${device.id}',
       value: DateTime.now().toUtc().toIso8601String(),
     );
-    if (changes.isEmpty) return;
+    final changed = {for (final c in changes) c.after.identity};
+    // A retry that succeeds after an earlier failed restore is news too.
+    final lateRestores = drift.where((d) =>
+        !changed.contains(d.after.identity) &&
+        restored.contains(d.after.identity) &&
+        previous[d.after.identity]?.value != d.before.value).toList();
+    if (changes.isEmpty && lateRestores.isEmpty) return;
     await initialize();
+    final messages = <(FridgeTemperatureReading, String, String)>[];
     for (final change in changes) {
       final after = change.after;
       final zone = after.zone == 'FREEZER' ? 'Freezer' : 'Fridge';
-      final title = '${device.name} · $zone ${after.label} changed';
-      final body = '${change.before.text} → ${after.text} (LG ThinQ)';
+      final want = drift.where((d) => d.after.identity == after.identity);
+      final hold = want.isEmpty ? ''
+          : restored.contains(after.identity)
+              ? ' · restored to ${want.first.before.text}'
+              : ' · could not restore ${want.first.before.text}';
+      messages.add((after, '${device.name} · $zone ${after.label} changed',
+          '${change.before.text} → ${after.text}$hold (LG ThinQ)'));
+    }
+    for (final late in lateRestores) {
+      final zone = late.after.zone == 'FREEZER' ? 'Freezer' : 'Fridge';
+      messages.add((late.after, '${device.name} · $zone setpoint restored',
+          '${late.after.text} → ${late.before.text} (held)'));
+    }
+    for (final (after, title, body) in messages) {
       final id = (device.id.hashCode ^ after.identity.hashCode)
           & 0x7fffffff;
       await _notifications.show(

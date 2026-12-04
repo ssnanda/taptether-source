@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taptether/fridge_temperature.dart';
+import 'package:taptether/lg_thinq_features.dart';
 
 void main() {
   test('fridge/freezer reported setpoints are kept separate by zone', () {
@@ -66,5 +67,61 @@ void main() {
     expect(compareFridgeReadings({
       fahrenheit.identity: fahrenheit,
     }, [celsius]), isEmpty);
+  });
+
+  test('hold drift reports only held setpoints that moved, same unit', () {
+    const held = FridgeTemperatureReading(
+        zone: 'FRIDGE', kind: 'target', value: 33, unit: 'F');
+    final current = fridgeReadings({
+      'temperatureInUnits': [
+        {'locationName': 'FRIDGE', 'targetTemperatureF': 43},
+        {'locationName': 'FREEZER', 'targetTemperatureF': 0},
+      ],
+    });
+    final drift = fridgeHoldDrift({held.identity: held}, current);
+    expect(drift, hasLength(1));
+    expect(drift.single.before.text, '33°F');
+    expect(drift.single.after.text, '43°F');
+    const celsius = FridgeTemperatureReading(
+        zone: 'FRIDGE', kind: 'target', value: 1, unit: 'C');
+    expect(fridgeHoldDrift({celsius.identity: celsius}, current), isEmpty);
+    expect(fridgeHoldDrift({}, current), isEmpty);
+  });
+
+  test('restore command targets the fridge zone within the LG range', () {
+    final profile = {
+      'property': {
+        'temperatureInUnits': [
+          {
+            'locationName': 'FRIDGE',
+            'targetTemperatureF': {
+              'type': 'range', 'mode': ['r', 'w'],
+              'value': {'w': {'min': 33, 'max': 43, 'step': 1}},
+            },
+          },
+        ],
+      },
+    };
+    final state = {
+      'temperatureInUnits': [
+        {'locationName': 'FRIDGE', 'targetTemperatureF': 43},
+      ],
+    };
+    final features = thinQFeatures(profile, state);
+    const held = FridgeTemperatureReading(
+        zone: 'FRIDGE', kind: 'target', value: 33, unit: 'F');
+    final feature = fridgeSetpointFeature(features, held);
+    expect(feature, isNotNull);
+    expect(feature!.command(33), {
+      'temperatureInUnits': {
+        'targetTemperatureF': 33, 'locationName': 'FRIDGE',
+      },
+    });
+    const outOfRange = FridgeTemperatureReading(
+        zone: 'FRIDGE', kind: 'target', value: 20, unit: 'F');
+    expect(fridgeSetpointFeature(features, outOfRange), isNull);
+    const freezer = FridgeTemperatureReading(
+        zone: 'FREEZER', kind: 'target', value: 0, unit: 'F');
+    expect(fridgeSetpointFeature(features, freezer), isNull);
   });
 }

@@ -18,7 +18,7 @@ import 'lg_thinq_refrigerator_overview.dart';
 class LgThinQDeviceScreen extends StatefulWidget {
   const LgThinQDeviceScreen({super.key, required this.device,
       this.fetchProfile, this.fetchState, this.sendControl,
-      this.observeFridgeState});
+      this.observeFridgeState, this.holdFridgeSetpoint});
   final LgThinQDevice device;
 
   // Injected for deterministic widget testing; production uses user's PAT.
@@ -28,6 +28,9 @@ class LgThinQDeviceScreen extends StatefulWidget {
       sendControl;
   // Optional observer for tests; production uses the active alert settings.
   final Future<void> Function(LgThinQDevice, Object?)? observeFridgeState;
+  // Optional hold updater for tests; production uses FridgeAlerts.
+  final Future<void> Function(String id, String zone, String unit, num value)?
+      holdFridgeSetpoint;
 
   @override
   State<LgThinQDeviceScreen> createState() =>
@@ -289,6 +292,27 @@ class _LgThinQDeviceScreenState extends State<LgThinQDeviceScreen>
                 .contains(feature.property));
   }
 
+  /// An accepted setpoint chosen here becomes the held value, before the
+  /// verification check runs, so "Hold setpoints" never reverts it.
+  Future<void> _holdChosenSetpoint(ThinQFeature feature, Object value) async {
+    final unit = switch (feature.property) {
+      'targetTemperatureF' => 'F',
+      'targetTemperatureC' => 'C',
+      _ => null,
+    };
+    if (value is! num || unit == null || feature.location == null ||
+        !widget.device.type.toUpperCase().contains('REFRIGERATOR')) {
+      return;
+    }
+    try {
+      await (widget.holdFridgeSetpoint ??
+              FridgeAlerts.instance.updateHeldSetpoint)(
+          widget.device.id, feature.location!, unit, value);
+    } catch (_) {
+      // Hold storage failure must not report the accepted LG write as failed.
+    }
+  }
+
   // Immediate local preview; independent of slow LG network operations.
   void _setRefrigeratorTarget(ThinQFeature feature, num target) {
     if (!mounted || !_quickRefrigeratorControl(feature) ||
@@ -340,6 +364,7 @@ class _LgThinQDeviceScreenState extends State<LgThinQDeviceScreen>
           } else {
             await api!.control(widget.device.id, command);
           }
+          await _holdChosenSetpoint(valid.single, request.target);
         } catch (_) {
           if (mounted &&
               !_temperatureQueue.containsKey(key) &&
@@ -553,6 +578,7 @@ class _LgThinQDeviceScreenState extends State<LgThinQDeviceScreen>
       } else {
         await api!.control(widget.device.id, payload);
       }
+      await _holdChosenSetpoint(fresh.single, choice);
       if (!mounted) {
         return;
       }
