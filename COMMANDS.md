@@ -2,7 +2,7 @@
 
 - [ ] `./release.sh`: publishes whatever changed (iPhone app and/or agents)
 - [ ] `./bin/pull-latest.sh`: gets the latest code from GitHub
-- [ ] `./bin/bump-version.sh`: commits your changes with a new version (Enter = minor), tags and pushes, no CI
+- [ ] `./bin/bump-version.sh`: commits your changes with a new version (Enter = patch), tags and pushes, no CI
 - [ ] `./bin/build-ipa.sh`: bumps the version if there are changes, builds the IPA, uploads it and updates altstore.json (`--local` = build only)
 - [ ] `./bin/install-iphone.sh`: installs the app on the USB iPhone
 - [ ] `./bin/build-agents.sh`: builds the macOS and Ubuntu agents
