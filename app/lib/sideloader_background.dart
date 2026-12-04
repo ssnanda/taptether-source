@@ -7,7 +7,7 @@ import 'package:workmanager/workmanager.dart';
 import 'sideloader_api.dart';
 
 /// iOS BGAppRefresh identifier; staged in Info.plist by
-/// bin/2h-tt-fridge-background.sh. iOS decides when it actually runs.
+/// ci/native/fridge-background.sh. iOS decides when it actually runs.
 const sideLoaderBackgroundJob = 'com.taptether.taptether.sideloader-refresh';
 const _notifiedKey = 'taptether.sideloader.notified.v1';
 const _lastCheckKey = 'taptether.sideloader.background.result.v1';

@@ -14,7 +14,7 @@ An installable webOS web application source project now lives in tv/lg-webos. It
 
 With the current LG webOS CLI installed (ares-package), build via:
 
-    ./bin/2c-tt-lg-tv.sh
+    ./bin/build-lg-tv.sh
 
 Output appears in dist/lg-webos. Enable Developer Mode on your LG TV, configure the TV in the LG CLI, and install using ares-install with your configured device and the generated .ipk.
 

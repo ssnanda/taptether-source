@@ -59,7 +59,8 @@ on:
       - 'agent/**'
       - 'desktop/**'
       - 'bin/**'
-      - 'tools/**'
+      - 'ci/**'
+      - 'release.sh'
       - 'docs/architecture/core-compatibility-and-release-notes.md'
       - '.github/workflows/taptether.yml'
   push:
@@ -71,7 +72,7 @@ on:
       - 'versions/macos-agent.txt'
       - 'app/lib/xbox_*.dart'
       - 'app/test/xbox_*.dart'
-      - 'tools/4-check-release-pipeline.py'
+      - 'ci/checks/check-release-pipeline.py'
       - 'app/lib/govee_*.dart'
       - 'app/test/govee_*.dart'
       - 'app/lib/luma_*.dart'
@@ -89,7 +90,7 @@ on:
       - 'app/test/device_dashboard_header_test.dart'
       - 'app/test/device_visibility_test.dart'
       - 'app/test/widget_test.dart'
-      - 'tools/4-test-saved-devices-dashboard.py'
+      - 'ci/checks/test-saved-devices-dashboard.py'
       - 'app/lib/main.dart'
       - 'app/lib/lg_compact_remote.dart'
       - 'app/lib/phone_sound_meter.dart'
@@ -100,13 +101,13 @@ on:
       - 'app/test/lg_compact_remote_test.dart'
       - 'app/test/lg_tv_power_on_discovery_test.dart'
       - 'app/test/phone_sound_meter_test.dart'
-      - 'bin/ios/AppDelegate.swift'
-      - 'bin/2i-tt-ios-controls.sh'
-      - 'bin/ios/TapTetherControlsShared.swift'
-      - 'bin/ios/TapTetherLgRemoteNative.swift'
-      - 'bin/ios/TapTetherControlWidgets.swift'
-      - 'tools/4-test-ios-controls.py'
-      - 'bin/ios/TapTetherControlsRunner.swift'
+      - 'ci/native/ios/AppDelegate.swift'
+      - 'ci/native/ios-controls.sh'
+      - 'ci/native/ios/TapTetherControlsShared.swift'
+      - 'ci/native/ios/TapTetherLgRemoteNative.swift'
+      - 'ci/native/ios/TapTetherControlWidgets.swift'
+      - 'ci/checks/test-ios-controls.py'
+      - 'ci/native/ios/TapTetherControlsRunner.swift'
       - 'app/lib/tv_quick_controls.dart'
       - 'app/lib/lg_thinq_device_screen.dart'
       - 'app/test/lg_thinq_appliance_profiles_test.dart'
@@ -169,7 +170,7 @@ jobs:
             echo 'Invalid VERSION.' >&2; exit 1;
           }
           # Refuse a future full release that would downgrade any platform-only agent.
-          python3 tools/4-guard-release-sync.py
+          python3 ci/checks/guard-release-sync.py
           if gh release view current -R "ssnanda/taptether.com" \
                 --json name --jq '.name' 2>/dev/null | grep -Fq "TapTether $version"; then
             echo "TapTether $version is already on current. Increment VERSION before another release." >&2
@@ -189,23 +190,23 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         run: |
           git fetch --no-tags --depth=1 origin "${GITHUB_BASE_REF:-main}"
-          python3 tools/4-guard-macos-cores.py FETCH_HEAD
+          python3 ci/checks/guard-macos-cores.py FETCH_HEAD
       - name: Check shell and Python syntax
         run: |
-          for script in bin/*.sh; do bash -n "$script"; done
-          python3 tools/4-sync-app-version.py --check
-          python3 -m py_compile desktop/ubuntu/taptether_tray.py desktop/ubuntu/taptether_screen.py tools/6-tt-generate-altstore.py tools/9-tt-brand-icons.py tools/4-test-deb-packaging.py
-          python3 tools/4-check-release-pipeline.py
-          python3 tools/4-test-deb-packaging.py
-          python3 tools/4-test-agent-release-feeds.py
-          python3 tools/4-test-ubuntu-screen-lifecycle.py
-          python3 tools/4-test-ubuntu-screen-policy.py
-          python3 tools/4-test-saved-devices-dashboard.py
-          python3 tools/4-test-ios-controls.py
-          python3 tools/4-test-ubuntu-uninstall.py
-          python3 tools/4-test-macos-uninstall.py
-          python3 tools/4-test-macos-input-core.py
-          python3 tools/4-test-macos-agent-recovery.py
+          for script in release.sh $(find bin ci desktop -name '*.sh'); do bash -n "$script"; done
+          python3 ci/tools/sync-app-version.py --check
+          python3 -m py_compile desktop/ubuntu/taptether_tray.py desktop/ubuntu/taptether_screen.py ci/publish/generate-altstore.py ci/tools/brand-icons.py ci/checks/test-deb-packaging.py
+          python3 ci/checks/check-release-pipeline.py
+          python3 ci/checks/test-deb-packaging.py
+          python3 ci/checks/test-agent-release-feeds.py
+          python3 ci/checks/test-ubuntu-screen-lifecycle.py
+          python3 ci/checks/test-ubuntu-screen-policy.py
+          python3 ci/checks/test-saved-devices-dashboard.py
+          python3 ci/checks/test-ios-controls.py
+          python3 ci/checks/test-ubuntu-uninstall.py
+          python3 ci/checks/test-macos-uninstall.py
+          python3 ci/checks/test-macos-input-core.py
+          python3 ci/checks/test-macos-agent-recovery.py
       - name: Go agent tests and vet
         if: ${{ inputs.task != 'mobile-release' && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[publish mobile]')) }}
         run: |
@@ -224,8 +225,8 @@ jobs:
       - name: Prepare bundled branding used by widget tests
         run: |
           python3 -m pip install --disable-pip-version-check Pillow
-          python3 tools/9-tt-brand-icons.py --verify
-          python3 tools/9-tt-brand-icons.py
+          python3 ci/tools/brand-icons.py --verify
+          python3 ci/tools/brand-icons.py
           test -s app/assets/branding/taptether.png
       - name: Flutter static analysis
         run: |
@@ -270,9 +271,9 @@ jobs:
         run: python3 -m py_compile desktop/ubuntu/taptether_tray.py desktop/ubuntu/taptether_screen.py
 
       - name: Build Ubuntu packages
-        run: bash bin/2b-tt-ubuntu.sh
+        run: bash ci/build/agent-ubuntu.sh
       - name: Verify complete Ubuntu installer payloads
-        run: python3 tools/4-validate-desktop-installers.py --platform ubuntu
+        run: python3 ci/checks/validate-desktop-installers.py --platform ubuntu
       - name: Verify Ubuntu packages with native dpkg
         run: |
           set -euo pipefail
@@ -306,7 +307,7 @@ jobs:
       - name: Prepare Windows icon assets
         run: python3 -m pip install --disable-pip-version-check Pillow
       - name: Cross-compile native Windows agents and installers
-        run: bash bin/2c-tt-windows.sh
+        run: bash ci/build/agent-windows.sh
       - name: Validate Windows tray and installer PowerShell syntax
         shell: pwsh
         run: |
@@ -397,14 +398,14 @@ jobs:
         run: |
           cd app
           flutter create --platforms=ios,android --org com.taptether --project-name taptether .
-          bash ../bin/2g-tt-voice-permissions.sh
-          bash ../bin/2h-tt-fridge-background.sh
+          bash ../ci/native/voice-permissions.sh
+          bash ../ci/native/fridge-background.sh
           flutter pub get
 
       - name: Render TapTether icons for every platform
         run: |
-          python3 tools/9-tt-brand-icons.py --verify
-          python3 tools/9-tt-brand-icons.py
+          python3 ci/tools/brand-icons.py --verify
+          python3 ci/tools/brand-icons.py
           test -s dist/branding/TapTether.icns
           test -s app/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png
           test -s app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
@@ -415,22 +416,22 @@ jobs:
 
       - name: Validate Bash installer scripts
         run: |
-          for script in bin/*.sh; do bash -n "$script"; done
-          python3 -m py_compile tools/6-tt-generate-altstore.py tools/9-tt-brand-icons.py desktop/ubuntu/taptether_tray.py
+          for script in release.sh $(find bin ci desktop -name '*.sh'); do bash -n "$script"; done
+          python3 -m py_compile ci/publish/generate-altstore.py ci/tools/brand-icons.py desktop/ubuntu/taptether_tray.py
 
       - name: Validate desktop UI package sources
         run: |
           test -s desktop/ubuntu/taptether_tray.py
           test -s desktop/macos/TapTetherTray.swift
           xcrun swiftc -typecheck desktop/macos/TapTetherTray.swift
-          grep -q 'TapTetherTray' bin/2b-tt-macos.sh
-          grep -q 'taptether_tray.py' bin/5-install-agent-ubuntu.sh
+          grep -q 'TapTetherTray' ci/build/agent-macos.sh
+          grep -q 'taptether_tray.py' bin/deploy-agent-ubuntu.sh
 
       - name: Build native macOS agents (Intel and Apple Silicon)
-        run: bash bin/2b-tt-macos.sh
+        run: bash ci/build/agent-macos.sh
 
       - name: Verify native macOS app and compatible agent packages
-        run: python3 tools/4-validate-desktop-installers.py --platform macos
+        run: python3 ci/checks/validate-desktop-installers.py --platform macos
 
       - name: Retrieve verified Ubuntu packages from this run
         uses: actions/download-artifact@v4
@@ -445,16 +446,16 @@ jobs:
           path: dist/windows
 
       - name: Verify all native agent packages before app builds
-        run: python3 tools/4-validate-desktop-installers.py --platform all
+        run: python3 ci/checks/validate-desktop-installers.py --platform all
 
       - name: Build unsigned IPA with verified agents
-        run: bash bin/2a-tt-ipa.sh --no-publish
+        run: bash ci/build/ipa.sh --no-publish
 
       - name: Verify packaged desktop setup, splash and tray assets
-        run: python3 tools/4-validate-desktop-installers.py --platform all
+        run: python3 ci/checks/validate-desktop-installers.py --platform all
 
       - name: Build Android APK
-        run: bash bin/2a-tt-apk.sh --no-publish
+        run: bash ci/build/apk.sh --no-publish
 
       - name: Make validated builds available (Build mode only)
         if: ${{ inputs.task == 'build' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[build xbox]')) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[build ipa]')) }}
@@ -476,7 +477,7 @@ jobs:
         if: ${{ inputs.task == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish 209]')) }}
         env:
           GH_TOKEN: ${{ secrets.TAPTETHER_PUBLIC_RELEASE_TOKEN }}
-        run: bash bin/6-tt-publish-latest.sh
+        run: bash ci/publish/latest.sh
 
       - name: Sync published AltStore metadata back to source main
         if: ${{ inputs.task == 'release' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish 209]')) }}
@@ -545,22 +546,22 @@ jobs:
           python3 -m pip install --disable-pip-version-check Pillow
           cd app
           flutter create --platforms=ios --org com.taptether --project-name taptether .
-          bash ../bin/2g-tt-voice-permissions.sh
-          bash ../bin/2h-tt-fridge-background.sh
+          bash ../ci/native/voice-permissions.sh
+          bash ../ci/native/fridge-background.sh
           flutter pub get
       - name: Render and verify branding
         run: |
-          python3 tools/9-tt-brand-icons.py --verify
-          python3 tools/9-tt-brand-icons.py
+          python3 ci/tools/brand-icons.py --verify
+          python3 ci/tools/brand-icons.py
           test -s app/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png
       - name: Preflight existing public app version
         env:
           GH_TOKEN: ${{ secrets.TAPTETHER_PUBLIC_RELEASE_TOKEN }}
         run: |
           test -n "$GH_TOKEN"
-          bash bin/6-tt-fetch-existing-agents.sh
+          bash ci/publish/fetch-existing-agents.sh
       - name: Build iPhone IPA without rebuilding agents
-        run: bash bin/2a-tt-ipa.sh --no-publish
+        run: bash ci/build/ipa.sh --no-publish
       - name: Upload IPA for build-only requests
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.task == 'build') || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[build ipa]') || contains(github.event.head_commit.message, '[build xbox]'))) }}
         uses: actions/upload-artifact@v4
@@ -574,7 +575,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.TAPTETHER_PUBLIC_RELEASE_TOKEN }}
           TAPTETHER_IPA_ONLY: '1'
-        run: bash bin/6-tt-publish-mobile-only.sh
+        run: bash ci/publish/mobile-only.sh
       - name: Sync published AltStore metadata to private source
         if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.task == 'release' || inputs.task == 'mobile-release')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish mobile]')) }}
         env:
@@ -624,14 +625,14 @@ jobs:
       - name: Agent-only release guards
         run: |
           set -euo pipefail
-          for script in bin/*.sh; do bash -n "$script"; done
-          python3 -m py_compile tools/7b-tt-ubuntu-release-info.py desktop/ubuntu/taptether_tray.py
-          python3 tools/4-test-agent-release-feeds.py
-          python3 tools/4-test-ubuntu-screen-lifecycle.py
-          python3 tools/4-test-ubuntu-screen-policy.py
-          python3 tools/4-test-saved-devices-dashboard.py
-          python3 tools/4-test-deb-packaging.py
-          python3 tools/4-check-release-pipeline.py
+          for script in release.sh $(find bin ci desktop -name '*.sh'); do bash -n "$script"; done
+          python3 -m py_compile desktop/ubuntu/7b-tt-ubuntu-release-info.py desktop/ubuntu/taptether_tray.py
+          python3 ci/checks/test-agent-release-feeds.py
+          python3 ci/checks/test-ubuntu-screen-lifecycle.py
+          python3 ci/checks/test-ubuntu-screen-policy.py
+          python3 ci/checks/test-saved-devices-dashboard.py
+          python3 ci/checks/test-deb-packaging.py
+          python3 ci/checks/check-release-pipeline.py
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
@@ -666,13 +667,13 @@ jobs:
           printf '%s\n' "$REQUESTED_VERSION" > VERSION
       - name: Build and verify Ubuntu installers
         run: |
-          bash bin/2b-tt-ubuntu.sh
-          python3 tools/4-validate-desktop-installers.py --platform ubuntu
+          bash ci/build/agent-ubuntu.sh
+          python3 ci/checks/validate-desktop-installers.py --platform ubuntu
           for deb in dist/ubuntu/*.deb; do dpkg-deb --info "$deb"; done
       - name: Publish only Ubuntu agents
         env:
           GH_TOKEN: ${{ secrets.TAPTETHER_PUBLIC_RELEASE_TOKEN }}
-        run: bash bin/6-tt-publish-agent-only.sh ubuntu
+        run: bash ci/publish/agent-only.sh ubuntu
 
   agent-only-windows:
     needs: agent-only-validate
@@ -709,11 +710,11 @@ jobs:
             if ($errors.Count) { throw "Invalid PowerShell: $($file.Name)" }
           }
       - name: Build Windows agents
-        run: bash bin/2c-tt-windows.sh
+        run: bash ci/build/agent-windows.sh
       - name: Publish only Windows agents
         env:
           GH_TOKEN: ${{ secrets.TAPTETHER_PUBLIC_RELEASE_TOKEN }}
-        run: bash bin/6-tt-publish-agent-only.sh windows
+        run: bash ci/publish/agent-only.sh windows
 
   agent-only-macos:
     needs: agent-only-validate
@@ -751,12 +752,12 @@ jobs:
       - name: Validate native macOS tray and render branding
         run: |
           xcrun swiftc -typecheck desktop/macos/TapTetherTray.swift
-          python3 tools/9-tt-brand-icons.py --verify
-          python3 tools/9-tt-brand-icons.py
+          python3 ci/tools/brand-icons.py --verify
+          python3 ci/tools/brand-icons.py
       - name: Build and validate macOS agents
         run: |
-          bash bin/2b-tt-macos.sh
-          python3 tools/4-validate-desktop-installers.py --platform macos
+          bash ci/build/agent-macos.sh
+          python3 ci/checks/validate-desktop-installers.py --platform macos
       - name: Make macOS Agent installer available for QR testing
         uses: actions/upload-artifact@v4
         with:
@@ -773,7 +774,7 @@ jobs:
         if: ${{ env.TAPTETHER_PUBLIC_PUBLISH_ENABLED == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.TAPTETHER_PUBLIC_RELEASE_TOKEN }}
-        run: bash bin/6-tt-publish-agent-only.sh macos
+        run: bash ci/publish/agent-only.sh macos
 
   # One-time publication of the fully validated 0.8.35+196 build artifact.
   # Reuses the iOS, Android and agent packages from successful CI run 40962701309.
@@ -810,13 +811,13 @@ jobs:
             -n TapTether-complete-build-40962701309 -D dist
           test -s dist/ios/TapTether-0.8.35+196-unsigned.ipa
           test -s dist/android/TapTether-0.8.35+196.apk
-          python3 tools/4-validate-desktop-installers.py --platform all
+          python3 ci/checks/validate-desktop-installers.py --platform all
           echo 'Previously validated release packages retrieved intact.'
 
       - name: Recreate distribution icon
         run: |
           python3 -m pip install --disable-pip-version-check Pillow
-          python3 tools/9-tt-brand-icons.py
+          python3 ci/tools/brand-icons.py
           test -s dist/branding/TapTether-icon.png
 
       - name: Publish built 0.8.35+196 to public rolling release
@@ -828,7 +829,7 @@ jobs:
             echo '::error::Missing TAPTETHER_PUBLIC_RELEASE_TOKEN'; exit 1;
           }
           test "$(gh api repos/ssnanda/taptether.com --jq '.permissions.push')" = true
-          bash bin/6-tt-publish-latest.sh
+          bash ci/publish/latest.sh
 
       - name: Verify public IPA and release title
         env:
